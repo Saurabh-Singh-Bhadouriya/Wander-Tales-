@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "bio": { "type": "string" },
+        "savedPosts": { "type": "array", "items": { "type": "string" } },
+        "plan": { "type": "string", "enum": ["free", "pro", "elite"] },
+        "subscriptionStatus": { "type": "string" },
+        "subscriptionId": { "type": "string" },
+        "customerStripeId": { "type": "string" }
+      },
+      "required": ["uid", "email", "displayName", "role"]
+    },
+    "BlogPost": {
+      "title": "Blog Post",
+      "description": "A travel blog post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "excerpt": { "type": "string" },
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "category": { "type": "string", "enum": ["Adventure", "Beaches", "Mountains", "Budget Travel", "Luxury"] },
+        "destination": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "likes": { "type": "array", "items": { "type": "string" } },
+        "commentsCount": { "type": "number" },
+        "isAiGenerated": { "type": "boolean" }
+      },
+      "required": ["title", "content", "authorId", "category", "destination", "createdAt"]
+    },
+    "Itinerary": {
+      "title": "Itinerary",
+      "description": "AI generated travel itinerary",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "destination": { "type": "string" },
+        "duration": { "type": "string" },
+        "activities": { "type": "array" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["userId", "destination", "duration", "activities", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "A comment on a blog post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "postId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["postId", "userId", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/posts/{postId}": {
+      "schema": "BlogPost",
+      "description": "Travel blog posts"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Comments on posts"
+    },
+    "/itineraries/{itineraryId}": {
+      "schema": "Itinerary",
+      "description": "User itineraries"
+    }
+  }
+}

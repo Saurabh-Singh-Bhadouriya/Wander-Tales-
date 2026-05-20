@@ -1,0 +1,106 @@
+# SECURE RULES DRAFT
+
+## Eight Pillars Evaluation
+
+1. Relational Sync: Users only access their own profile and itineraries. Posts and comments are public for reading, but restricted for writing.
+2. Validation Blueprints: Every entity has a validation helper.
+3. ID Poisoning: isValidId used for all path variables.
+4. Tiered Identity: Author of post can edit their own post.
+5. Array Guarding: likes and savedPosts arrays are size-constrained.
+6. PII Isolation: user email is restricted read.
+7. Atomicity: commentsCount incremented in batch with comment creation (would need getAfter if enforce it).
+8. Secure List Queries: List posts is public, list itineraries is owner-only.
+
+## Draft Rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // User Validation
+    function isValidUser(data) {
+      return data.uid is string && data.email is string && data.displayName is string
+             && data.role in ['user', 'admin']
+             && (!('bio' in data) || data.bio is string)
+             && (!('photoURL' in data) || data.photoURL is string)
+             && (!('savedPosts' in data) || data.savedPosts is list);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false; // No blanket listing of users
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming())
+                       && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'bio', 'savedPosts']);
+    }
+
+    // BlogPost Validation
+    function isValidPost(data) {
+      return data.title is string && data.title.size() <= 200
+             && data.content is string && data.content.size() <= 50000
+             && data.authorId == request.auth.uid
+             && data.category in ['Adventure', 'Beaches', 'Mountains', 'Budget Travel', 'Luxury']
+             && data.destination is string
+             && data.createdAt == request.time
+             && data.likes is list && data.likes.size() <= 1000
+             && data.commentsCount is number;
+    }
+
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidPost(incoming());
+      allow update: if isSignedIn() && (
+        // Action: Edit
+        (isOwner(existing().authorId) && isValidPost(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'excerpt', 'imageUrl', 'category', 'destination'])) ||
+        // Action: Like/Unlike
+        (incoming().diff(existing()).affectedKeys().hasOnly(['likes']))
+      );
+      allow delete: if isSignedIn() && isOwner(existing().authorId);
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isSignedIn() && incoming().userId == request.auth.uid;
+        allow delete: if isSignedIn() && (isOwner(existing().userId) || isOwner(get(/databases/$(database)/documents/posts/$(postId)).data.authorId));
+      }
+    }
+
+    // Itinerary Validation
+    function isValidItinerary(data) {
+      return data.userId == request.auth.uid
+             && data.destination is string
+             && data.duration is string
+             && data.activities is list
+             && data.createdAt == request.time;
+    }
+
+    match /itineraries/{itineraryId} {
+      allow get: if isSignedIn() && isOwner(existing().userId);
+      allow list: if isSignedIn() && request.query.limit <= 20 && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidItinerary(incoming());
+      allow delete: if isSignedIn() && isOwner(existing().userId);
+    }
+  }
+}

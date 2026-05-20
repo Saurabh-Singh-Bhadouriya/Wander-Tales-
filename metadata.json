@@ -1,0 +1,10 @@
+{
+  "name": "WanderTales AI",
+  "description": "A modern, AI-powered travel blog platform featuring automated blog generation, itinerary planning, and personalized recommendations with a luxury traveler UI.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
